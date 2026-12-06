@@ -25,11 +25,17 @@ try {
   await finishWork(h,'finish1');
   const checked=await h.command('inspect1','inspection',inspect('check1','finish1'));
   assert.equal(checked.state,'ready');
+  await h.command('desk1','garment-settle',{id:'settle1',order:'o1',garment:1,amount:offer.quote.total});
   await h.command('desk1','visit-book',appointment('pickup','collection',start+5000));
   h.advance(start+5000);
   await h.command('desk1','visit-arrive',{id:'pickup',revision:1});
-  const release={id:'receipt1',order:'o1',channel:'counter',collector:'现场取衣凭单',quantity:1,appointment:'pickup'};
-  await h.command('desk1','release',release,'release-gate');
+  const release={id:'receipt1',order:'o1',garment:1,channel:'counter',collector:'现场取衣凭单',
+    appointment:'pickup',allocations:[
+      {payment:'pay1',amount:offer.quote.deposit},
+      {payment:'pay2',amount:offer.quote.total-offer.quote.deposit}
+    ]};
+  const early={...release,allocations:[{payment:'pay1',amount:offer.quote.deposit}]};
+  await h.command('desk1','release',early,'release-balance');
   await h.command('cash1','payment',{id:'pay2',order:'o1',
     amount:offer.quote.total-offer.quote.deposit,method:'card',externalRef:'card-2'});
   const deliver=h.request('desk1','release',release);

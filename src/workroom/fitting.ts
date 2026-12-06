@@ -4,6 +4,7 @@ import {choice, key, list, number, object, requireThat, role, text, unique} from
 import {acceptedQuote, orderFor} from '../orders/commitments.js';
 import {readProfile} from '../orders/specification.js';
 import {requireClear} from './interventions.js';
+import {requireInStore} from '../handoff/custody.js';
 import {checkMaker, createTicket, garmentNumber, workFor} from './cutting.js';
 
 export function rounds(store:Ledger, order:Order, garment:number) {
@@ -28,6 +29,7 @@ export function recordFitting(store:Ledger,ctx:Context,raw:unknown,staff:Readonl
   requireThat(order.state==='assembly'||order.state==='fitting','fitting-stage','当前不能试身');
   const quote=acceptedQuote(store,order);
   const garment=garmentNumber(d.garment,quote.quantity);
+  requireInStore(store,order.id,garment);
   requireClear(store,order.id,garment,'fitting');
   const slot=store.get('appointments',key(d.slot,'试身预约'));
   requireThat(slot.order===order.id && slot.type==='fitting' && slot.state==='checked-in',
@@ -71,6 +73,7 @@ export function issueFinish(store:Ledger,ctx:Context,raw:unknown,staff:ReadonlyM
   requireThat(order.state==='fitting'||order.state==='finishing','finish-stage','试身未达到收尾条件');
   const quote=acceptedQuote(store,order);
   const garment=garmentNumber(d.garment,quote.quantity);
+  requireInStore(store,order.id,garment);
   requireClear(store,order.id,garment,'work');
   const prior=workFor(store,order.id,garment);
   requireThat(prior.every(v=>v.state==='done'),'finish-ticket','仍有工票未完成');
@@ -111,9 +114,10 @@ export function recordCheck(store:Ledger,ctx:Context,raw:unknown) {
   role(ctx.actor,'inspector','manager');
   const d=object(raw,['id','order','garment','ticket','result','issues']);
   const order=orderFor(store,ctx,d.order);
-  requireThat(['fitting','finishing'].includes(order.state),'check-stage','只有制作结束后可以质验');
   const quote=acceptedQuote(store,order);
   const garment=garmentNumber(d.garment,quote.quantity);
+  requireInStore(store,order.id,garment);
+  requireThat(['fitting','finishing'].includes(order.state),'check-stage','只有制作结束后可以质验');
   requireClear(store,order.id,garment,'quality');
   const ticket=currentFinish(store,order.id,garment);
   requireThat(ticket?.state==='done' && ticket.id===d.ticket,'check-ticket','须核对本件最后一次实际完工票');

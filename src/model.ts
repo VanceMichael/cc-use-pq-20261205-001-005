@@ -218,10 +218,32 @@ export interface Transaction {
 export interface Release {
   id: string;
   order: string;
+  garment: number;
   channel: Channel;
   collector: string;
   appointment: string | null;
+  amount: number;
+  allocations: Array<{payment: string; amount: number}>;
   pieces: number;
+  at: number;
+  by: string;
+}
+
+export interface Settlement {
+  id: string;
+  order: string;
+  garment: number;
+  amount: number;
+  by: string;
+  at: number;
+}
+
+export interface GarmentReturn {
+  id: string;
+  order: string;
+  garment: number;
+  release: string;
+  reason: string;
   at: number;
   by: string;
 }
@@ -265,6 +287,8 @@ export interface Tables {
   checks: Checkpoint;
   transactions: Transaction;
   releases: Release;
+  settlements: Settlement;
+  returns: GarmentReturn;
   interventions: Intervention;
 }
 

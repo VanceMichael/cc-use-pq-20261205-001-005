@@ -84,13 +84,15 @@ export function customerView(store:Ledger, order:Order) {
   const slots=store.list('appointments',order.id).map(x=>({
     id:x.id,type:x.type,starts:x.starts,ends:x.ends,status:x.state,completedAt:x.completedAt
   }));
+  const collection=collectionView(store,order);
   return {
     order:order.id,
     state:order.state,
     appointment:slots,
     promisedAt:order.promisedAt,
     price:quote ? {currency:quote.currency,quoted:quote.total,paid:values.net,due:quote.total-values.net} : null,
-    collection:collectionView(store,order).receipts
+    collection:collection.receipts,
+    remainingGarments:collection.garments.filter(g=>g.custody==='store').map(g=>g.garment)
   };
 }
 

@@ -48,7 +48,7 @@ function active(row: Appointment) {
 
 function transitionAllowed(order:Order,type:SlotType) {
   if (type==='measure') return order.state==='intake';
-  if (type==='collection') return order.state==='ready';
+  if (type==='collection') return ['fitting','finishing','ready'].includes(order.state);
   return ['assembly','fitting'].includes(order.state);
 }
 

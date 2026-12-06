@@ -2,6 +2,7 @@ import type {Context, Intervention} from '../model.js';
 import type {Ledger} from '../ledger.js';
 import {choice, key, object, number, requireThat, role, text} from '../input.js';
 import {acceptedQuote, orderFor, quotePieces} from '../orders/commitments.js';
+import {requireInStore} from '../handoff/custody.js';
 
 type Phase = Intervention['phases'][number];
 type Category = Intervention['category'];
@@ -30,6 +31,7 @@ export function enterIntervention(store:Ledger,ctx:Context,raw:unknown) {
     'intervention-stage','订单尚未开工或已结案');
   const quote=acceptedQuote(store,order);
   const garment=number(d.garment,'衣件',1,quote.quantity);
+  requireInStore(store,order.id,garment);
   const category=choice(d.category,['damage','size-dispute','work-interruption'],'例外类型');
   const authorized=ctx.actor.role==='manager'||ctx.actor.role==='inspector'||
     (category==='size-dispute'&&ctx.actor.role==='fitter')||

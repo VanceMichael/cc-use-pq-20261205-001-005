@@ -9,6 +9,20 @@ export function balance(store:Ledger, order:string) {
   return {paid,refunded,net:paid-refunded,moves};
 }
 
+export function allocatedTo(store:Ledger, order:string, payment:string) {
+  return store.list('releases',order)
+    .flatMap(r=>r.allocations??[])
+    .filter(a=>a.payment===payment)
+    .reduce((n,a)=>n+a.amount,0);
+}
+
+export function paymentAvailable(store:Ledger, order:string, payment:Transaction) {
+  const refunded=store.list('transactions',order)
+    .filter(t=>t.against===payment.id)
+    .reduce((n,t)=>n+t.amount,0);
+  return payment.amount-refunded-allocatedTo(store,order,payment.id);
+}
+
 export function collectMoney(store:Ledger,ctx:Context,raw:unknown) {
   role(ctx.actor,'cashier','manager');
   const d=object(raw,['id','order','amount','method','externalRef']);
@@ -41,13 +55,12 @@ export function refundMoney(store:Ledger,ctx:Context,raw:unknown) {
   const d=object(raw,['id','order','amount','payment','externalRef']);
   const order=store.get('orders',key(d.order,'订单'));
   requireThat(order.location===ctx.actor.location || ctx.actor.role==='manager','location','不能跨门店退款',403);
-  requireThat(order.state==='accepted','refund-stage','当前只可处理未落剪订单的退款');
+  requireThat(!['cancelled','delivered'].includes(order.state),'refund-stage','已结案订单不能退款');
   const payment=store.get('transactions',key(d.payment,'原收款'));
   requireThat(payment.order===order.id&&payment.kind==='payment','payment-scope','原收款不属于该订单');
-  const totals=balance(store,order.id);
-  const previously=totals.moves.filter(t=>t.against===payment.id).reduce((n,v)=>n+v.amount,0);
   const value=amount(d.amount,'退款分');
-  requireThat(previously+value<=payment.amount,'refund-exceeds','退款超过原凭单剩余金额');
+  const available=paymentAvailable(store,order.id,payment);
+  requireThat(value<=available,'refund-exceeds','退款超过原凭单未被已交衣件使用的金额');
   const transaction:Transaction={
     id:key(d.id,'退款编号'),order:order.id,kind:'refund',amount:value,
     externalRef:key(d.externalRef,'渠道凭单'),method:payment.method,against:payment.id,at:ctx.at,by:ctx.actor.id
@@ -55,5 +68,5 @@ export function refundMoney(store:Ledger,ctx:Context,raw:unknown) {
   requireThat(!store.list('transactions').some(x=>x.method===transaction.method&&x.externalRef===transaction.externalRef),
     'payment-reference','渠道凭单已被记账');
   store.insert('transactions',transaction,order.id);
-  return {transaction,net:totals.net-value};
+  return {transaction,net:balance(store,order.id).net};
 }

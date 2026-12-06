@@ -10,7 +10,7 @@ import {book, checkIn, closeSlot, registerBay, shift, slots, suspendBay} from '.
 import {cut, finishTicket, reassignTicket, startTicket} from '../workroom/cutting.js';
 import {issueFinish, recordCheck, recordFitting} from '../workroom/fitting.js';
 import {collectMoney, refundMoney} from '../handoff/money.js';
-import {collectionView, openBalance, releaseOrder} from '../handoff/collection.js';
+import {collectionView, openBalance, releaseOrder, returnGarment, settleGarment} from '../handoff/collection.js';
 import {enterIntervention, closeIntervention, interventionDesk} from '../workroom/interventions.js';
 import {batchClothAssessment, clothExposure} from '../stock/provenance.js';
 import {customerView, dueDesk, productionView, quoteView, turnover, workroomLoad} from '../handoff/reports.js';
@@ -158,7 +158,17 @@ export class Workbench {
       }
       case 'release': {
         const r=releaseOrder(db,ctx,raw);
-        return {subject:r.order.id,result:r,audit:{receipt:r.receipt.id,channel:r.receipt.channel,pieces:r.receipt.pieces}};
+        return {subject:r.order.id,result:r,audit:{receipt:r.receipt.id,garment:r.receipt.garment,
+          channel:r.receipt.channel,amount:r.receipt.amount}};
+      }
+      case 'garment-settle': {
+        const r=settleGarment(db,ctx,raw);
+        return {subject:r.settlement.order,result:r,audit:{settlement:r.settlement.id,
+          garment:r.settlement.garment,amount:r.settlement.amount}};
+      }
+      case 'garment-return': {
+        const r=returnGarment(db,ctx,raw);
+        return {subject:r.order,result:r,audit:{returned:r.id,garment:r.garment,release:r.release}};
       }
       default:
         throw new Fault('unknown-action','操作未登记',404);
